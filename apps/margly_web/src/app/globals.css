@@ -1,0 +1,50 @@
+/* Hallmark v2.0.0 · genre: modern-minimal · theme: custom (Margly Royal Blue + Highway Orange) */
+/* Critique: Quiet pearl-grey instrument canvas; brand color reserved for actions, status, and chart data. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-jakarta: "Plus Jakarta Sans";
+  --font-devanagari: "Noto Sans Devanagari";
+  --margly-royal-blue: #0a2463;
+  --margly-logo-navy: #0d2864;
+  --margly-midnight-slate: #0f172a;
+  --margly-highway-orange: #ff5722;
+  --margly-highway-orange-hover: #e64a19;
+  --margly-emerald: #10b981;
+  --margly-emerald-ink: #047857;
+  --margly-danger: #dc2626;
+  --margly-warning: #b45309;
+  --margly-pearl-canvas: #f4f6f9;
+  --margly-surface: #ffffff;
+  --margly-border: #e2e8f0;
+  --margly-text-primary: #0f172a;
+  --margly-text-secondary: #475569;
+  --margly-text-muted: #64748b;
+}
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--margly-pearl-canvas);
+  color: var(--margly-text-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--margly-royal-blue);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

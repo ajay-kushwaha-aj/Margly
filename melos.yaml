@@ -1,0 +1,27 @@
+name: margly_platform
+
+packages:
+  - packages/margly_core
+  - apps/margly_driver
+  - apps/margly_partner
+
+scripts:
+  analyze:
+    run: dart analyze packages/margly_core apps/margly_driver apps/margly_partner
+    description: Run static analysis across all Dart/Flutter packages.
+  test:
+    run: |
+      dart test packages/margly_core
+      flutter test apps/margly_driver
+      flutter test apps/margly_partner
+    description: Run unit and widget tests across all packages.
+  build:driver_web:
+    run: flutter build web --release
+    exec:
+      scope: margly_driver
+    description: Build Flutter Web SOS booking portal.
+  build:web:
+    run: npm run build
+    packageFilters:
+      dirExists: apps/margly_web
+    description: Build Next.js Enterprise Web Platform.

@@ -1,0 +1,13 @@
+name: margly_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+workspace:
+  - packages/margly_core
+  - apps/margly_driver
+  - apps/margly_partner
+
+dev_dependencies:
+  melos: ^7.0.0
