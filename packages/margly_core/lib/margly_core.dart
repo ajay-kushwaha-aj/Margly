@@ -8,6 +8,8 @@ export 'src/security/device_integrity_service.dart';
 export 'src/security/margly_security.dart';
 export 'src/security/secure_storage_service.dart';
 export 'src/services/contacts_service.dart';
+export 'src/services/device_location_service.dart';
+export 'src/services/media_picker_service.dart';
 export 'src/services/external_launcher.dart';
 export 'src/services/gst_invoice_pdf.dart';
 export 'src/services/kyc_store.dart';

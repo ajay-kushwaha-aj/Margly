@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/margly_strings.dart';
 import '../models/models.dart';
 import '../security/margly_security.dart';
+import '../security/secure_storage_service.dart';
 import '../services/external_launcher.dart';
 import '../theme/margly_theme.dart';
 import 'app_settings_screen.dart';
@@ -78,20 +79,25 @@ class _MarglySettingsProfileScreenState
   late List<EmergencyContact> _localEmergencyContacts;
   String? _localAppliedReferral;
 
+  String? _savedUpiId;
+
   @override
   void initState() {
     super.initState();
     _localEmergencyContacts = widget.emergencyContacts != null
         ? List<EmergencyContact>.from(widget.emergencyContacts!)
-        : const [
-            EmergencyContact(
-              id: 'ec-default-1',
-              name: 'Fleet Manager / Family',
-              phone: '+917510066167',
-              relation: EmergencyRelation.fleetManager,
-            ),
-          ];
+        : const [];
     _localAppliedReferral = widget.appliedReferralCode;
+    _loadSavedUpi();
+  }
+
+  Future<void> _loadSavedUpi() async {
+    try {
+      final v = await MarglySecureStorage.instance.read(key: 'margly_user_upi_id');
+      if (mounted && v != null && v.trim().isNotEmpty) {
+        setState(() => _savedUpiId = v.trim());
+      }
+    } catch (_) {}
   }
 
   String get _referralCode => MarglyReferralCode.forUser(
@@ -122,50 +128,23 @@ class _MarglySettingsProfileScreenState
   void _openPaymentUpiSheet(bool isHi) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: Colors.white,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.isPartner
-                  ? (isHi ? 'पेआउट बैंक / UPI खाता' : 'Payout bank & UPI account')
-                  : (isHi ? 'पेमेंट माध्यम और UPI' : 'Payment methods & UPI'),
-              style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            Material(
-              color: MarglyColors.pearlCanvas,
-              borderRadius: BorderRadius.circular(14),
-              child: ListTile(
-                leading: const Icon(Icons.account_balance_wallet_outlined, color: MarglyColors.royalBlue),
-                title: const Text('margly-demo@upi', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(isHi ? 'डिफ़ॉल्ट UPI आईडी (डेमो)' : 'Default UPI ID (Demo)'),
-                trailing: const Icon(Icons.check_circle_rounded, color: MarglyColors.emeraldDark),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Material(
-              color: MarglyColors.pearlCanvas,
-              borderRadius: BorderRadius.circular(14),
-              child: ListTile(
-                leading: const Icon(Icons.payments_outlined, color: MarglyColors.emeraldDark),
-                title: Text(isHi ? 'नकद (Cash)' : 'Cash payment', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(isHi ? 'सीधे मैकेनिक को भुगतान' : 'Pay mechanic directly on site'),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SosPrimaryButton(
-              label: isHi ? 'ठीक है' : 'Done',
-              icon: Icons.check_rounded,
-              color: MarglyColors.royalBlue,
-              onPressed: () => Navigator.pop(ctx),
-            ),
-          ],
-        ),
+      builder: (_) => _PaymentUpiSheet(
+        isHi: isHi,
+        isPartner: widget.isPartner,
+        initialUpi: _savedUpiId ?? '',
+        onSave: (upi) async {
+          if (upi.isEmpty) {
+            await MarglySecureStorage.instance.delete(key: 'margly_user_upi_id');
+            if (mounted) setState(() => _savedUpiId = null);
+          } else {
+            await MarglySecureStorage.instance
+                .write(key: 'margly_user_upi_id', value: upi);
+            if (mounted) setState(() => _savedUpiId = upi);
+          }
+        },
       ),
     );
   }
@@ -1031,6 +1010,144 @@ class _EditNameDialogState extends State<_EditNameDialog> {
           child: Text(widget.isHi ? 'सेव करें' : 'Save'),
         ),
       ],
+    );
+  }
+}
+
+/// Real editable UPI ID sheet backed by [MarglySecureStorage] (no fake demo UPI).
+class _PaymentUpiSheet extends StatefulWidget {
+  final bool isHi;
+  final bool isPartner;
+  final String initialUpi;
+  final Future<void> Function(String upi) onSave;
+
+  const _PaymentUpiSheet({
+    required this.isHi,
+    required this.isPartner,
+    required this.initialUpi,
+    required this.onSave,
+  });
+
+  @override
+  State<_PaymentUpiSheet> createState() => _PaymentUpiSheetState();
+}
+
+class _PaymentUpiSheetState extends State<_PaymentUpiSheet> {
+  late final TextEditingController _upiCtrl;
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _upiCtrl = TextEditingController(text: widget.initialUpi);
+  }
+
+  @override
+  void dispose() {
+    _upiCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final val = _upiCtrl.text.trim();
+    if (val.isNotEmpty && !RegExp(r'^[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}$').hasMatch(val)) {
+      setState(() {
+        _error = widget.isHi
+            ? 'सही UPI ID दर्ज करें (जैसे name@okaxis या 9876543210@ybl)'
+            : 'Enter a valid UPI ID (e.g. name@okaxis or 9876543210@ybl)';
+      });
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    await widget.onSave(val);
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          val.isEmpty
+              ? (widget.isHi ? 'UPI ID हटा दी गई' : 'UPI ID removed')
+              : (widget.isHi ? 'UPI ID सुरक्षित सेव हो गई' : 'UPI ID saved securely'),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isHi = widget.isHi;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 26 + bottomInset),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.isPartner
+                ? (isHi ? 'पेआउट बैंक / UPI खाता' : 'Payout bank & UPI account')
+                : (isHi ? 'पेमेंट माध्यम और UPI' : 'Payment methods & UPI'),
+            style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isHi
+                ? 'अपनी असली UPI ID दर्ज करें (सुरक्षित लोकल स्टोरेज में सेव होगी)'
+                : 'Enter your real UPI ID (stored encrypted on this device)',
+            style: const TextStyle(fontSize: 12.2, color: MarglyColors.textMuted),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _upiCtrl,
+            keyboardType: TextInputType.emailAddress,
+            decoration: InputDecoration(
+              labelText: isHi ? 'आपकी UPI ID' : 'Your UPI ID',
+              hintText: 'yourname@okaxis',
+              prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
+              errorText: _error,
+              suffixIcon: _upiCtrl.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded),
+                      onPressed: () {
+                        _upiCtrl.clear();
+                        setState(() => _error = null);
+                      },
+                    )
+                  : null,
+            ),
+            onChanged: (_) => setState(() => _error = null),
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: MarglyColors.pearlCanvas,
+            borderRadius: BorderRadius.circular(14),
+            child: ListTile(
+              leading: const Icon(Icons.payments_outlined, color: MarglyColors.emeraldDark),
+              title: Text(
+                isHi ? 'नकद (Cash)' : 'Cash payment',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: Text(
+                isHi ? 'सीधे मैकेनिक को भुगतान' : 'Pay mechanic directly on site',
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SosPrimaryButton(
+            label: _saving
+                ? (isHi ? 'सेव हो रहा है...' : 'Saving...')
+                : (isHi ? 'UPI ID सेव करें' : 'Save UPI ID'),
+            icon: Icons.check_rounded,
+            color: MarglyColors.royalBlue,
+            onPressed: _saving ? null : _save,
+          ),
+        ],
+      ),
     );
   }
 }

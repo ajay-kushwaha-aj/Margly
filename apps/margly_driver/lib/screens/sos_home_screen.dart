@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,13 +20,146 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
   IssueCategory _issue = IssueCategory.airBrake;
   bool _isEmergency = true;
   bool _hasVoiceNote = false;
-  int _photoCount = 0;
+  final List<String> _photoPaths = [];
   bool _submitting = false;
+  bool _fetchingGps = false;
+  double? _lat;
+  double? _lng;
+  String? _gpsAddress;
+  String? _gpsError;
   String? _selectedVehicleId;
   final _landmarkCtrl = TextEditingController(
     text: MarglySupabase.isLive ? '' : 'Near Neemrana Flyover, KM 122',
   );
   String _direction = 'Delhi → Jaipur side';
+
+  @override
+  void initState() {
+    super.initState();
+    if (MarglySupabase.isLive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _refreshLiveLocation(silent: true);
+      });
+    }
+  }
+
+  Future<void> _refreshLiveLocation({bool silent = false}) async {
+    if (_fetchingGps) return;
+    final isHi = ref.read(driverLanguageProvider) == AppLanguage.hi;
+    setState(() {
+      _fetchingGps = true;
+      _gpsError = null;
+    });
+    final res = await MarglyDeviceLocation.fetchCurrentLocation(isHi: isHi);
+    if (!mounted) return;
+    if (res.hasCoords) {
+      setState(() {
+        _fetchingGps = false;
+        _lat = res.lat;
+        _lng = res.lng;
+        _gpsAddress = res.address;
+        _gpsError = null;
+        if (res.address != null &&
+            res.address!.isNotEmpty &&
+            _landmarkCtrl.text.trim().isEmpty) {
+          _landmarkCtrl.text = res.address!;
+        }
+      });
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isHi
+                  ? 'लाइव GPS अपडेट हो गया: ${res.formattedCoords}'
+                  : 'Live GPS updated: ${res.formattedCoords}',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } else {
+      setState(() {
+        _fetchingGps = false;
+        _gpsError = res.error;
+      });
+      if (!silent && res.error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res.error!),
+            backgroundColor: MarglyColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _openPhotoPickerSheet() async {
+    final isHi = ref.read(driverLanguageProvider) == AppLanguage.hi;
+    if (_photoPaths.length >= 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isHi
+                ? 'अधिकतम 4 फ़ोटो जोड़े जा सकते हैं।'
+                : 'Maximum 4 photos can be attached.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isHi ? 'ब्रेकडाउन फ़ोटो जोड़ें' : 'Add breakdown photo',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: MarglyColors.orangeTint,
+                child: Icon(Icons.camera_alt_rounded, color: MarglyColors.highwayOrange),
+              ),
+              title: Text(
+                isHi ? 'कैमरा से फ़ोटो लें' : 'Take photo with Camera',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: MarglyColors.pearlCanvas,
+                child: Icon(Icons.photo_library_rounded, color: MarglyColors.royalBlue),
+              ),
+              title: Text(
+                isHi ? 'गैलरी से चुनें' : 'Choose from Gallery',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (choice == null) return;
+    final path = choice == 'camera'
+        ? await MarglyMediaPicker.pickFromCamera()
+        : await MarglyMediaPicker.pickFromGallery();
+    if (path != null && mounted) {
+      setState(() => _photoPaths.add(path));
+    }
+  }
 
   @override
   void dispose() {
@@ -55,8 +191,31 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
       );
       return;
     }
-    setState(() => _submitting = true);
     final isHi = ref.read(driverLanguageProvider) == AppLanguage.hi;
+    if (MarglySupabase.isLive && (_lat == null || _lng == null)) {
+      await _refreshLiveLocation(silent: true);
+    }
+    final useLat = _lat ?? (MarglySupabase.isLive ? 0.0 : 27.9881);
+    final useLng = _lng ?? (MarglySupabase.isLive ? 0.0 : 76.3812);
+    if (MarglySupabase.isLive && (useLat == 0.0 && useLng == 0.0)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _gpsError ??
+                  (isHi
+                      ? 'कृपया पहले GPS चालू करके लाइव लोकेशन प्राप्त करें।'
+                      : 'Please enable GPS and tap Refresh to get live location.'),
+            ),
+            backgroundColor: MarglyColors.danger,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() => _submitting = true);
     final user = ref.read(driverUserProvider);
     final repo = ref.read(driverRepositoryProvider);
     try {
@@ -68,12 +227,12 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
         issue: _issue,
         landmarkText: _landmarkCtrl.text.trim(),
         highwayDirection: _direction,
-        lat: 27.9881,
-        lng: 76.3812,
+        lat: useLat,
+        lng: useLng,
         isEmergency: _isEmergency,
         hasActiveFleetPlan: user.hasActiveFleetPlan,
         hasVoiceNote: _hasVoiceNote,
-        photoCount: _photoCount,
+        photoCount: _photoPaths.length,
         vehicleColor:
             selectedVehicle.color.isNotEmpty ? selectedVehicle.color : null,
         hasVehiclePhoto: selectedVehicle.hasPhoto,
@@ -201,19 +360,32 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isHi ? 'आपकी लाइव लोकेशन (GPS चालू)' : 'Your Live Location (GPS ON)',
-                                style: const TextStyle(
+                                _fetchingGps
+                                    ? (isHi ? 'लाइव लोकेशन खोज रहे हैं...' : 'Fetching live GPS...')
+                                    : (_lat != null && _lng != null)
+                                        ? (isHi ? 'आपकी लाइव लोकेशन (GPS चालू)' : 'Your Live Location (GPS ON)')
+                                        : (MarglySupabase.isLive
+                                            ? (isHi ? 'GPS लोकेशन रिफ़्रेश करें' : 'Tap refresh for live GPS')
+                                            : (isHi ? 'आपकी लाइव लोकेशन (GPS चालू)' : 'Your Live Location (GPS ON)')),
+                                style: TextStyle(
                                   fontSize: 11.2,
                                   fontWeight: FontWeight.w800,
-                                  color: MarglyColors.emeraldDark,
+                                  color: _gpsError != null
+                                      ? MarglyColors.danger
+                                      : MarglyColors.emeraldDark,
                                   letterSpacing: 0.2,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                _landmarkCtrl.text.trim().isNotEmpty
-                                    ? _landmarkCtrl.text.trim()
-                                    : (isHi ? 'NH-48 • नीमराना फ़्लाईओवर' : 'NH-48 • Neemrana Flyover'),
+                                _gpsAddress != null && _gpsAddress!.isNotEmpty
+                                    ? _gpsAddress!
+                                    : (_landmarkCtrl.text.trim().isNotEmpty
+                                        ? _landmarkCtrl.text.trim()
+                                        : (_gpsError ??
+                                            (isHi
+                                                ? 'सटीक जगह जानने के लिए रिफ़्रेश दबाएँ'
+                                                : 'Tap refresh to fetch your exact location'))),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -229,20 +401,19 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
                           pressedScale: 0.9,
                           child: IconButton(
                             tooltip: isHi ? 'लोकेशन रिफ़्रेश करें' : 'Refresh GPS',
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    isHi
-                                        ? 'लाइव GPS अपडेट हो गया: 27.9881°N, 76.3812°E'
-                                        : 'Live GPS refreshed: 27.9881°N, 76.3812°E',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.refresh_rounded, color: MarglyColors.royalBlue),
+                            onPressed: _fetchingGps
+                                ? null
+                                : () {
+                                    HapticFeedback.lightImpact();
+                                    _refreshLiveLocation(silent: false);
+                                  },
+                            icon: _fetchingGps
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Icon(Icons.refresh_rounded, color: MarglyColors.royalBlue),
                           ),
                         ),
                       ],
@@ -258,11 +429,15 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
                         children: [
                           const Icon(Icons.pin_drop_outlined, size: 14, color: MarglyColors.textMuted),
                           const SizedBox(width: 5),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              '27.9881°N, 76.3812°E • NH-48',
+                              (_lat != null && _lng != null)
+                                  ? '${_lat!.toStringAsFixed(4)}°${_lat! >= 0 ? 'N' : 'S'}, ${_lng!.toStringAsFixed(4)}°${_lng! >= 0 ? 'E' : 'W'}'
+                                  : (MarglySupabase.isLive
+                                      ? (isHi ? 'GPS प्रतीक्षा में' : 'Waiting for GPS fix')
+                                      : '27.9881°N, 76.3812°E • NH-48'),
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 11.4,
                                 fontWeight: FontWeight.w600,
                                 color: MarglyColors.textSecondary,
@@ -272,14 +447,18 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
                           Container(
                             width: 7,
                             height: 7,
-                            decoration: const BoxDecoration(
-                              color: MarglyColors.emerald,
+                            decoration: BoxDecoration(
+                              color: (_lat != null || !MarglySupabase.isLive)
+                                  ? MarglyColors.emerald
+                                  : MarglyColors.warning,
                               shape: BoxShape.circle,
                             ),
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            isHi ? '5 मैकेनिक पास में' : '5 nearby mechanics',
+                            MarglySupabase.isLive
+                                ? (isHi ? 'लाइव GPS' : 'Live GPS')
+                                : (isHi ? '5 मैकेनिक पास में' : '5 nearby mechanics'),
                             style: const TextStyle(
                               fontSize: 11.2,
                               fontWeight: FontWeight.w800,
@@ -422,18 +601,70 @@ class _SosHomeScreenState extends ConsumerState<SosHomeScreen> {
             SizedBox(
               width: double.infinity,
               child: _MediaActionButton(
-                icon: _photoCount > 0 ? Icons.check_circle_rounded : Icons.camera_alt_outlined,
-                label: _photoCount > 0
-                    ? (isHi ? '$_photoCount फ़ोटो जुड़े (और जोड़ने हेतु टैप करें)' : '$_photoCount photo(s) attached (tap to add)')
+                icon: _photoPaths.isNotEmpty
+                    ? Icons.add_a_photo_rounded
+                    : Icons.camera_alt_outlined,
+                label: _photoPaths.isNotEmpty
+                    ? (isHi
+                        ? '${_photoPaths.length}/4 फ़ोटो जुड़े (और जोड़ें)'
+                        : '${_photoPaths.length}/4 photo(s) attached (add more)')
                     : (isHi ? 'ख़राब हिस्से की फ़ोटो लें' : 'Add breakdown photo'),
-                active: _photoCount > 0,
+                active: _photoPaths.isNotEmpty,
                 activeColor: MarglyColors.royalBlue,
                 onTap: () {
                   HapticFeedback.lightImpact();
-                  setState(() => _photoCount = (_photoCount + 1) % 4);
+                  _openPhotoPickerSheet();
                 },
               ),
             ),
+            if (_photoPaths.isNotEmpty && !kIsWeb) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 76,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _photoPaths.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, idx) {
+                    final path = _photoPaths[idx];
+                    return Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.file(
+                            File(path),
+                            width: 76,
+                            height: 76,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              width: 76,
+                              height: 76,
+                              color: MarglyColors.pearlCanvas,
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 3,
+                          right: 3,
+                          child: InkWell(
+                            onTap: () => setState(() => _photoPaths.removeAt(idx)),
+                            child: Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(
+                                color: Colors.black87,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close, size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
 
             const SizedBox(height: 26),
 

@@ -11,7 +11,7 @@ void main() {
     // Skip 4-slide onboarding -> Permissions -> Login -> Home
     await tester.tap(find.text('स्किप'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('अनुमति दें और आगे बढ़ें'));
+    await tester.tap(find.text('अभी छोड़ें'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText).first, '9876543210');
     await tester.pump();

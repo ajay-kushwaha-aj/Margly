@@ -1,24 +1,31 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 
 import '../theme/margly_theme.dart';
 import 'common_widgets.dart';
 
 enum _VoiceState { idle, recording, paused, saved }
 
-/// WhatsApp-style interactive Voice Note recorder with live waveform animation,
-/// ticking second timer, Pause / Resume, Delete (reset & re-record), and saved playback preview.
+/// Real microphone WhatsApp-style Voice Note recorder using `record` (AAC .m4a).
+/// Features real OS mic permission check, live amplitude waveform bars,
+/// ticking second timer, Pause / Resume, Delete (removes temp file), and Save.
 class MarglyVoiceRecorder extends StatefulWidget {
   final bool isHi;
   final ValueChanged<bool> onHasVoiceNoteChanged;
+  final ValueChanged<String?>? onFilePathChanged;
 
   const MarglyVoiceRecorder({
     super.key,
     required this.isHi,
     required this.onHasVoiceNoteChanged,
+    this.onFilePathChanged,
   });
 
   @override
@@ -31,8 +38,15 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
   int _recordedSeconds = 0;
   int _playSeconds = 0;
   bool _playing = false;
+  bool _usingNativeMic = false;
+  String? _filePath;
+
   Timer? _recordTimer;
   Timer? _playTimer;
+  StreamSubscription<Amplitude>? _ampSub;
+  final AudioRecorder _recorder = AudioRecorder();
+  final List<double> _levels = List<double>.filled(_barCount, 0.2);
+
   late final AnimationController _waveCtrl;
 
   static const int _barCount = 14;
@@ -50,7 +64,11 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
   void dispose() {
     _recordTimer?.cancel();
     _playTimer?.cancel();
+    _ampSub?.cancel();
     _waveCtrl.dispose();
+    if (_usingNativeMic) {
+      unawaited(_recorder.dispose());
+    }
     super.dispose();
   }
 
@@ -60,40 +78,169 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
     return '$m:$s';
   }
 
-  void _startRecording({bool reset = true}) {
+  Future<void> _deleteTempFile() async {
+    final p = _filePath;
+    _filePath = null;
+    if (p == null || kIsWeb) return;
+    try {
+      final f = File(p);
+      if (await f.exists()) {
+        await f.delete();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _startRecording({bool reset = true}) async {
     HapticFeedback.mediumImpact();
     _playTimer?.cancel();
     _recordTimer?.cancel();
-    setState(() {
-      if (reset) {
-        _recordedSeconds = 0;
-        _playSeconds = 0;
+    _ampSub?.cancel();
+
+    final isHi = widget.isHi;
+
+    if (!reset && _usingNativeMic && _state == _VoiceState.paused) {
+      try {
+        await _recorder.resume();
+        _subscribeAmplitude();
+        _beginTickTimer();
+        setState(() => _state = _VoiceState.recording);
+        _waveCtrl.repeat();
+        return;
+      } catch (_) {}
+    }
+
+    if (reset) {
+      await _deleteTempFile();
+      _recordedSeconds = 0;
+      _playSeconds = 0;
+    }
+
+    // Attempt real native microphone recording on device
+    var nativeStarted = false;
+    if (!kIsWeb) {
+      try {
+        final hasPerm = await _recorder.hasPermission();
+        if (!hasPerm) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isHi
+                    ? 'वॉइस नोट रिकॉर्ड करने के लिए माइक्रोफ़ोन अनुमति दें।'
+                    : 'Please allow Microphone permission to record a voice note.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        final dir = await getTemporaryDirectory();
+        final path =
+            '${dir.path}/margly_sos_note_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        await _recorder.start(
+          const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000),
+          path: path,
+        );
+        _filePath = path;
+        _usingNativeMic = true;
+        nativeStarted = true;
+        _subscribeAmplitude();
+      } on MissingPluginException {
+        _usingNativeMic = false;
+      } on UnimplementedError {
+        _usingNativeMic = false;
+      } on UnsupportedError {
+        _usingNativeMic = false;
+      } catch (e) {
+        if (!mounted) return;
+        final msg = e.toString();
+        if (msg.contains('MissingPluginException') ||
+            msg.contains('No implementation found')) {
+          _usingNativeMic = false;
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isHi
+                    ? 'रिकॉर्डिंग शुरू नहीं हो सकी: $e'
+                    : 'Could not start recording: $e',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
       }
+    }
+
+    if (!mounted) return;
+    setState(() {
       _playing = false;
       _state = _VoiceState.recording;
+      if (!nativeStarted) {
+        for (var i = 0; i < _barCount; i++) {
+          _levels[i] = 0.35;
+        }
+      }
     });
     _waveCtrl.repeat();
+    _beginTickTimer();
+  }
+
+  void _subscribeAmplitude() {
+    _ampSub?.cancel();
+    _ampSub = _recorder
+        .onAmplitudeChanged(const Duration(milliseconds: 120))
+        .listen((amp) {
+      if (!mounted || _state != _VoiceState.recording) return;
+      // Convert dBFS (-60..0) into normalized bar height (0.15..1.0)
+      final norm = ((amp.current + 55.0) / 55.0).clamp(0.15, 1.0);
+      setState(() {
+        _levels.removeAt(0);
+        _levels.add(norm);
+      });
+    }, onError: (_) {});
+  }
+
+  void _beginTickTimer() {
+    _recordTimer?.cancel();
     _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (_recordedSeconds >= 120) {
-        _saveRecording();
+        unawaited(_saveRecording());
       } else {
         setState(() => _recordedSeconds++);
       }
     });
   }
 
-  void _pauseRecording() {
+  Future<void> _pauseRecording() async {
     HapticFeedback.lightImpact();
     _recordTimer?.cancel();
+    _ampSub?.cancel();
     _waveCtrl.stop();
+    if (_usingNativeMic) {
+      try {
+        await _recorder.pause();
+      } catch (_) {}
+    }
+    if (!mounted) return;
     setState(() => _state = _VoiceState.paused);
   }
 
-  void _saveRecording() {
+  Future<void> _saveRecording() async {
     HapticFeedback.mediumImpact();
     _recordTimer?.cancel();
+    _ampSub?.cancel();
     _waveCtrl.stop();
+    String? savedPath = _filePath;
+    if (_usingNativeMic) {
+      try {
+        savedPath = await _recorder.stop() ?? _filePath;
+        _filePath = savedPath;
+      } catch (_) {}
+    }
+    if (!mounted) return;
     setState(() {
       if (_recordedSeconds == 0) _recordedSeconds = 1;
       _playSeconds = 0;
@@ -101,20 +248,43 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
       _state = _VoiceState.saved;
     });
     widget.onHasVoiceNoteChanged(true);
+    widget.onFilePathChanged?.call(savedPath);
   }
 
-  void _deleteRecording() {
+  Future<void> _deleteRecording() async {
     HapticFeedback.lightImpact();
     _recordTimer?.cancel();
     _playTimer?.cancel();
+    _ampSub?.cancel();
     _waveCtrl.stop();
+    final pathToDelete = _filePath;
+    _filePath = null;
+    if (_usingNativeMic) {
+      try {
+        if (await _recorder.isRecording() || await _recorder.isPaused()) {
+          await _recorder.stop();
+        }
+      } catch (_) {}
+    }
+    if (pathToDelete != null && !kIsWeb) {
+      unawaited(
+        File(pathToDelete).exists().then((exists) async {
+          if (exists) await File(pathToDelete).delete();
+        }).catchError((_) {}),
+      );
+    }
+    if (!mounted) return;
     setState(() {
       _recordedSeconds = 0;
       _playSeconds = 0;
       _playing = false;
       _state = _VoiceState.idle;
+      for (var i = 0; i < _barCount; i++) {
+        _levels[i] = 0.2;
+      }
     });
     widget.onHasVoiceNoteChanged(false);
+    widget.onFilePathChanged?.call(null);
   }
 
   void _togglePlayback() {
@@ -201,7 +371,6 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
       );
     }
 
-    // Active Recording / Paused Bar (WhatsApp-inspired!)
     if (_state == _VoiceState.recording || _state == _VoiceState.paused) {
       final isRec = _state == _VoiceState.recording;
       return AnimatedContainer(
@@ -222,12 +391,12 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
           children: [
             Row(
               children: [
-                // Blinking Red Dot / Amber Pause Icon + Timer
                 AnimatedBuilder(
                   animation: _waveCtrl,
                   builder: (_, _) {
-                    final dotOpacity =
-                        isRec ? (0.35 + 0.65 * math.sin(_waveCtrl.value * math.pi).abs()) : 1.0;
+                    final dotOpacity = isRec
+                        ? (0.35 + 0.65 * math.sin(_waveCtrl.value * math.pi).abs())
+                        : 1.0;
                     return Opacity(
                       opacity: dotOpacity,
                       child: Container(
@@ -252,7 +421,6 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
                   ),
                 ),
                 const SizedBox(width: 10),
-                // Live Animated Equalizer Waveform Bars
                 Expanded(
                   child: SizedBox(
                     height: 28,
@@ -262,10 +430,16 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
                         return Row(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: List.generate(_barCount, (i) {
-                            final phase = _waveCtrl.value * math.pi * 2 + i * 0.55;
-                            final h = isRec
-                                ? 6 + 18 * (0.5 + 0.5 * math.sin(phase))
-                                : 7 + (i % 3) * 4.0;
+                            final h = _usingNativeMic
+                                ? 5 + 21 * _levels[i]
+                                : (isRec
+                                    ? 6 +
+                                        18 *
+                                            (0.5 +
+                                                0.5 *
+                                                    math.sin(_waveCtrl.value * math.pi * 2 +
+                                                        i * 0.55))
+                                    : 7 + (i % 3) * 4.0);
                             return Container(
                               width: 3,
                               height: h,
@@ -287,7 +461,6 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
             const SizedBox(height: 10),
             Row(
               children: [
-                // Delete / Reset & Re-record
                 MarglyPressScale(
                   pressedScale: 0.92,
                   child: TextButton.icon(
@@ -306,7 +479,6 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
                   ),
                 ),
                 const Spacer(),
-                // Pause OR Resume Button
                 MarglyPressScale(
                   pressedScale: 0.92,
                   child: OutlinedButton.icon(
@@ -333,7 +505,6 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
                   ),
                 ),
                 const SizedBox(width: 8),
-                // Save / Done Button
                 MarglyPressScale(
                   pressedScale: 0.92,
                   child: ElevatedButton.icon(
@@ -359,7 +530,6 @@ class _MarglyVoiceRecorderState extends State<MarglyVoiceRecorder>
       );
     }
 
-    // Saved Voice Clip (safe — cannot be accidentally lost on one tap!)
     final playProgress = _recordedSeconds > 0
         ? (_playSeconds / _recordedSeconds).clamp(0.0, 1.0)
         : 0.0;
