@@ -70,6 +70,8 @@ export interface AdminDriver {
   rating: number;
   trustStatus: "active" | "flagged" | "blocked";
   lastCorridor: string;
+  flaggedReason?: string;
+  flaggedAt?: string;
 }
 
 export interface FleetAccount {
@@ -118,6 +120,207 @@ export interface AuditLogEntry {
   timestamp: string;
 }
 
+export type KycReviewStatus = "pending" | "changes_requested" | "verified" | "rejected";
+
+export interface KycDocumentItem {
+  id: string;
+  type: "aadhaar_front" | "aadhaar_back" | "dl_front" | "shop_proof" | "live_selfie" | "workshop_front";
+  label: string;
+  fileRef: string;
+  uploadedAt: string;
+  verified: boolean;
+  issueNote?: string;
+}
+
+export interface KycSubmission {
+  id: string;
+  applicantName: string;
+  role: "mechanic" | "driver";
+  phone: string;
+  corridor: string;
+  shopOrVehicle: string;
+  aadhaarMasked: string; // UIDAI compliant XXXX-XXXX-1234 only
+  dlOrRegNumber: string;
+  submittedAt: string;
+  status: KycReviewStatus;
+  reviewerNote?: string;
+  documents: KycDocumentItem[];
+}
+
+export interface PanicSosAlert {
+  id: string;
+  jobCode: string;
+  trackingToken: string;
+  driverName: string;
+  phone: string;
+  truckNo: string;
+  highway: string;
+  landmark: string;
+  waitingMinutes: number;
+  status: "active" | "acknowledged" | "resolved";
+  triggeredAt: string;
+  note: string;
+}
+
+export interface GrievanceTicket {
+  id: string;
+  ticketCode: string;
+  userName: string;
+  userRole: "driver" | "mechanic" | "fleet_owner";
+  phone: string;
+  category: string;
+  jobCode?: string;
+  subject: string;
+  status: "open" | "investigating" | "resolved";
+  createdAt: string;
+  messages: Array<{ sender: "user" | "support"; text: string; time: string }>;
+}
+
+export const INITIAL_KYC_SUBMISSIONS: KycSubmission[] = [
+  {
+    id: "kyc-1",
+    applicantName: "Sandeep Saini",
+    role: "mechanic",
+    phone: "+91 98122 44011",
+    corridor: "NH-48 Bhiwadi–Neemrana",
+    shopOrVehicle: "Saini Heavy Diesel Works · KM 94",
+    aadhaarMasked: "XXXX-XXXX-4821",
+    dlOrRegNumber: "UDYAM-HR-04-0029182",
+    submittedAt: "2026-12-28 09:15 IST",
+    status: "pending",
+    documents: [
+      { id: "doc-1a", type: "aadhaar_front", label: "Aadhaar Front (Masked)", fileRef: "mechanic-kyc/kyc-1/aadhaar_front.jpg", uploadedAt: "09:12 IST", verified: true },
+      { id: "doc-1b", type: "aadhaar_back", label: "Aadhaar Back (Address)", fileRef: "mechanic-kyc/kyc-1/aadhaar_back.jpg", uploadedAt: "09:12 IST", verified: false },
+      { id: "doc-1c", type: "live_selfie", label: "Live Selfie", fileRef: "mechanic-kyc/kyc-1/selfie.jpg", uploadedAt: "09:13 IST", verified: true },
+      { id: "doc-1d", type: "shop_proof", label: "PAN / Shop Proof", fileRef: "mechanic-kyc/kyc-1/shop_proof.jpg", uploadedAt: "09:14 IST", verified: false },
+      { id: "doc-1e", type: "workshop_front", label: "Workshop Front Photo", fileRef: "mechanic-kyc/kyc-1/workshop_front.jpg", uploadedAt: "09:15 IST", verified: true },
+    ],
+  },
+  {
+    id: "kyc-2",
+    applicantName: "Harish Patel",
+    role: "mechanic",
+    phone: "+91 97845 31029",
+    corridor: "NH-48 Behror–Kotputli",
+    shopOrVehicle: "Patel Highway Tyre & Air Brake",
+    aadhaarMasked: "XXXX-XXXX-9034",
+    dlOrRegNumber: "UDYAM-RJ-14-0088120",
+    submittedAt: "2026-12-28 10:42 IST",
+    status: "pending",
+    documents: [
+      { id: "doc-2a", type: "aadhaar_front", label: "Aadhaar Front (Masked)", fileRef: "mechanic-kyc/kyc-2/aadhaar_front.jpg", uploadedAt: "10:40 IST", verified: true },
+      { id: "doc-2b", type: "aadhaar_back", label: "Aadhaar Back (Address)", fileRef: "mechanic-kyc/kyc-2/aadhaar_back.jpg", uploadedAt: "10:40 IST", verified: true },
+      { id: "doc-2c", type: "live_selfie", label: "Live Selfie", fileRef: "mechanic-kyc/kyc-2/selfie.jpg", uploadedAt: "10:41 IST", verified: false },
+      { id: "doc-2d", type: "shop_proof", label: "PAN / Shop Proof", fileRef: "mechanic-kyc/kyc-2/shop_proof.jpg", uploadedAt: "10:41 IST", verified: true },
+      { id: "doc-2e", type: "workshop_front", label: "Workshop Front Photo", fileRef: "mechanic-kyc/kyc-2/workshop_front.jpg", uploadedAt: "10:42 IST", verified: true },
+    ],
+  },
+  {
+    id: "kyc-3",
+    applicantName: "Pawan Tiwari",
+    role: "driver",
+    phone: "+91 94511 77820",
+    corridor: "NH-48 Manesar–Dharuhera",
+    shopOrVehicle: "HR55CD7721 · 12-Wheeler",
+    aadhaarMasked: "XXXX-XXXX-6612",
+    dlOrRegNumber: "HR-26-2021-0094811",
+    submittedAt: "2026-12-27 18:20 IST",
+    status: "changes_requested",
+    reviewerNote: "Aadhaar back image is blurry — requested clear daytime re-upload.",
+    documents: [
+      { id: "doc-3a", type: "dl_front", label: "Driving Licence (Front)", fileRef: "driver-kyc/kyc-3/dl_front.jpg", uploadedAt: "18:18 IST", verified: true },
+      { id: "doc-3b", type: "live_selfie", label: "Live Selfie", fileRef: "driver-kyc/kyc-3/selfie.jpg", uploadedAt: "18:18 IST", verified: true },
+      { id: "doc-3c", type: "aadhaar_front", label: "Aadhaar Front (Masked)", fileRef: "driver-kyc/kyc-3/aadhaar_front.jpg", uploadedAt: "18:19 IST", verified: true },
+      { id: "doc-3d", type: "aadhaar_back", label: "Aadhaar Back (Address)", fileRef: "driver-kyc/kyc-3/aadhaar_back.jpg", uploadedAt: "18:20 IST", verified: false, issueNote: "Address text blurry / glare" },
+    ],
+  },
+  {
+    id: "kyc-4",
+    applicantName: "Rajesh Sharma",
+    role: "mechanic",
+    phone: "+91 75100 66167",
+    corridor: "NH-48 Gurugram–Jaipur",
+    shopOrVehicle: "Sharma Express Highway Garage",
+    aadhaarMasked: "XXXX-XXXX-1234",
+    dlOrRegNumber: "UDYAM-HR-26-0041900",
+    submittedAt: "2026-12-24 14:05 IST",
+    status: "verified",
+    documents: [
+      { id: "doc-4a", type: "aadhaar_front", label: "Aadhaar Front (Masked)", fileRef: "mechanic-kyc/kyc-4/aadhaar_front.jpg", uploadedAt: "14:00 IST", verified: true },
+      { id: "doc-4b", type: "aadhaar_back", label: "Aadhaar Back (Address)", fileRef: "mechanic-kyc/kyc-4/aadhaar_back.jpg", uploadedAt: "14:01 IST", verified: true },
+      { id: "doc-4c", type: "live_selfie", label: "Live Selfie", fileRef: "mechanic-kyc/kyc-4/selfie.jpg", uploadedAt: "14:02 IST", verified: true },
+      { id: "doc-4d", type: "shop_proof", label: "PAN / Shop Proof", fileRef: "mechanic-kyc/kyc-4/shop_proof.jpg", uploadedAt: "14:03 IST", verified: true },
+      { id: "doc-4e", type: "workshop_front", label: "Workshop Front Photo", fileRef: "mechanic-kyc/kyc-4/workshop_front.jpg", uploadedAt: "14:05 IST", verified: true },
+    ],
+  },
+];
+
+export const INITIAL_PANIC_ALERTS: PanicSosAlert[] = [
+  {
+    id: "pan-1",
+    jobCode: "MRG-7B19E4",
+    trackingToken: "track-7b19e4",
+    driverName: "Ramesh Yadav",
+    phone: "+91 98765 43210",
+    truckNo: "RJ14GC8890",
+    highway: "NH-48",
+    landmark: "KM 122 Near Behror Flyover (Jaipur side)",
+    waitingMinutes: 6,
+    status: "active",
+    triggeredAt: "2026-12-28 13:31 IST",
+    note: "Driver pressed Panic SOS — unlit highway shoulder, low battery.",
+  },
+];
+
+export const INITIAL_GRIEVANCES: GrievanceTicket[] = [
+  {
+    id: "grv-1",
+    ticketCode: "GRV-2026-84K9M2",
+    userName: "Rakesh Meena",
+    userRole: "driver",
+    phone: "+91 98290 11223",
+    category: "Billing / Quote dispute",
+    jobCode: "MRG-4D22K9",
+    subject: "Extra ₹450 labour charged beyond approved quote",
+    status: "open",
+    createdAt: "2026-12-28 10:15 IST",
+    messages: [
+      { sender: "user", text: "Approved ₹1,400 quote on app but mechanic demanded ₹1,850 cash.", time: "10:15 IST" },
+      { sender: "support", text: "Ticket received. Reviewing signed quote snapshot and payment ledger.", time: "10:28 IST" },
+    ],
+  },
+  {
+    id: "grv-2",
+    ticketCode: "TKT-2026-39P4X1",
+    userName: "Pawan Tiwari",
+    userRole: "driver",
+    phone: "+91 94511 77820",
+    category: "KYC re-upload help",
+    subject: "Unable to locate Aadhaar back re-upload option",
+    status: "investigating",
+    createdAt: "2026-12-27 19:02 IST",
+    messages: [
+      { sender: "user", text: "My KYC shows changes requested. Where do I upload new photo?", time: "19:02 IST" },
+    ],
+  },
+  {
+    id: "grv-3",
+    ticketCode: "GRV-2026-11A7Z5",
+    userName: "Bharat Cargo Logistics",
+    userRole: "fleet_owner",
+    phone: "+91 98111 40001",
+    category: "GST Invoice",
+    jobCode: "MRG-51D44N",
+    subject: "Need corrected GSTIN on December consolidated PDF",
+    status: "resolved",
+    createdAt: "2026-12-25 14:40 IST",
+    messages: [
+      { sender: "user", text: "Please update GSTIN on fleet summary invoice.", time: "14:40 IST" },
+      { sender: "support", text: "Updated and re-issued A4 GST PDF successfully.", time: "15:10 IST" },
+    ],
+  },
+];
+
 export interface PricingEngineState {
   commissionFreePct: number;
   commissionProPct: number;
@@ -133,6 +336,8 @@ export interface PricingEngineState {
   wave3Km: number;
   mechanicProMonthly: number;
   fleetTruckMonthly: number;
+  cancelFlagThreshold: number;
+  cancelFlagWindowHours: number;
 }
 
 export const INITIAL_PRICING: PricingEngineState = {
@@ -150,6 +355,8 @@ export const INITIAL_PRICING: PricingEngineState = {
   wave3Km: 60,
   mechanicProMonthly: 399,
   fleetTruckMonthly: 199,
+  cancelFlagThreshold: 3,
+  cancelFlagWindowHours: 24,
 };
 
 export const HOURLY_DEMAND_DATA = [
@@ -443,7 +650,8 @@ export const INITIAL_MECHANICS: AdminMechanic[] = [
 export const INITIAL_DRIVERS: AdminDriver[] = [
   { id: "d1", name: "Ramesh Yadav", phone: "+91 98765 43210", totalJobs: 9, cancelCount: 0, rating: 4.9, trustStatus: "active", lastCorridor: "NH-48 Neemrana" },
   { id: "d2", name: "Suresh Gurjar", phone: "+91 99887 76655", totalJobs: 4, cancelCount: 1, rating: 4.6, trustStatus: "active", lastCorridor: "NH-48 Behror" },
-  { id: "d3", name: "Kailash Verma", phone: "+91 93122 00192", totalJobs: 5, cancelCount: 4, rating: 3.1, trustStatus: "flagged", lastCorridor: "NH-48 Manesar" },
+  { id: "d3", name: "Kailash Verma", phone: "+91 93122 00192", totalJobs: 5, cancelCount: 4, rating: 3.1, trustStatus: "flagged", lastCorridor: "NH-48 Manesar", flaggedReason: "4 cancellations in 24h (threshold: 3)", flaggedAt: "2026-12-28 11:40 IST" },
+  { id: "d4", name: "Mahesh Chauhan", phone: "+91 98114 22019", totalJobs: 6, cancelCount: 2, rating: 4.2, trustStatus: "active", lastCorridor: "NH-48 Dharuhera" },
 ];
 
 export const INITIAL_FLEETS: FleetAccount[] = [

@@ -16,7 +16,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-jakarta)", "var(--font-devanagari)", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans-main)", "var(--font-devanagari)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono-main)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },
   },

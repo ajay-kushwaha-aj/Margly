@@ -30,6 +30,8 @@ void main() {
     // Scroll to DPDP Consent Hub item and tap
     final dpdpTile = find.text('DPDP सहमति एवं डेटा अधिकार');
     await tester.scrollUntilVisible(dpdpTile, 250, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(dpdpTile);
+    await tester.pumpAndSettle();
     await tester.tap(dpdpTile);
     await tester.pumpAndSettle();
     expect(find.text('DPDP Act डेटा व सहमति केंद्र'), findsOneWidget);

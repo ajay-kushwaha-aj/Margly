@@ -54,3 +54,30 @@ export async function rpcAdminUpdateConfig(key: string, value: unknown, reason?:
   if (error) throw error;
   return data;
 }
+
+export async function rpcAdminRequestKycReupload(userId: string, docTypes: string[], note: string) {
+  if (!isSupabaseConfigured || !supabase) return { ok: true, mode: "mock" };
+  const { data, error } = await supabase.rpc("admin_request_kyc_reupload", {
+    p_user_id: userId,
+    p_doc_types: docTypes,
+    p_note: note,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function rpcSetMechanicAvailability(online: boolean) {
+  if (!isSupabaseConfigured || !supabase) return { ok: true, mode: "mock" };
+  const { data, error } = await supabase.rpc("set_mechanic_availability", {
+    p_online: online,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function rpcDriverActiveJob() {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const { data, error } = await supabase.rpc("get_driver_active_job");
+  if (error) throw error;
+  return data;
+}

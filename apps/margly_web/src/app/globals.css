@@ -1,27 +1,56 @@
 /* Hallmark v2.0.0 · genre: modern-minimal · theme: custom (Margly Royal Blue + Highway Orange) */
-/* Critique: Quiet pearl-grey instrument canvas; brand color reserved for actions, status, and chart data. */
+/* Critique: Quiet pearl-grey canvas with a cinematic highway hero; brand accents reserved for primary actions, live state, and key metrics. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --font-jakarta: "Plus Jakarta Sans";
+  --font-sans-main: "Inter";
   --font-devanagari: "Noto Sans Devanagari";
+  --font-mono-main: "JetBrains Mono";
   --margly-royal-blue: #0a2463;
   --margly-logo-navy: #0d2864;
-  --margly-midnight-slate: #0f172a;
+  --margly-midnight-slate: #0b152b;
   --margly-highway-orange: #ff5722;
   --margly-highway-orange-hover: #e64a19;
   --margly-emerald: #10b981;
   --margly-emerald-ink: #047857;
   --margly-danger: #dc2626;
   --margly-warning: #b45309;
-  --margly-pearl-canvas: #f4f6f9;
-  --margly-surface: #ffffff;
-  --margly-border: #e2e8f0;
-  --margly-text-primary: #0f172a;
-  --margly-text-secondary: #475569;
-  --margly-text-muted: #64748b;
+  --margly-pearl-canvas: #e8eef5;
+  --margly-surface: #f5f7fb;
+  --margly-surface-muted: #dde5f0;
+  --margly-border: #d1d9e6;
+  --margly-border-strong: #bcc7d8;
+  --margly-text-primary: #141e30;
+  --margly-text-secondary: #3b4a62;
+  --margly-text-muted: #55657d;
+  --margly-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Eye-comfort surface toning: replace harsh pure #FFFFFF glare across all pages
+   with a soft warm-cool paper surface (#F5F7FB) against the #E8EEF5 canvas. */
+.bg-white {
+  background-color: var(--margly-surface) !important;
+}
+
+.bg-\[\#F8FAFC\] {
+  background-color: var(--margly-pearl-canvas) !important;
+}
+
+.border-\[\#E2E8F0\] {
+  border-color: var(--margly-border) !important;
+}
+
+/* Full-width white alternating sections step down gently for visual rhythm */
+section.bg-white {
+  background-color: #eef2f8 !important;
+}
+
+/* Keep crisp contrast inside dark navy sections where white pills/buttons sit */
+.bg-\[\#0A193A\] button.bg-white,
+.bg-\[\#0A193A\] a.bg-white {
+  background-color: #f3f6fb !important;
 }
 
 html,
@@ -29,6 +58,25 @@ body {
   overflow-x: clip;
   background-color: var(--margly-pearl-canvas);
   color: var(--margly-text-primary);
+  font-family: var(--font-sans-main), var(--font-devanagari), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-sans-main), var(--font-devanagari), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+code,
+pre,
+kbd,
+.font-mono {
+  font-family: var(--font-mono-main), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :focus-visible {
@@ -36,8 +84,85 @@ body {
   outline-offset: 2px;
 }
 
+/* Tactile button & CTA link press interaction across the entire website */
+button:not(:disabled),
+a[role="button"],
+a[class*="rounded-lg"][class*="bg-"],
+a[class*="rounded-xl"][class*="bg-"],
+a[class*="rounded-lg"][class*="border"],
+a[class*="rounded-xl"][class*="border"],
+a[class*="rounded-2xl"][class*="border"] {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 140ms;
+  transition-timing-function: var(--margly-ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled):active,
+a[role="button"]:active,
+a[class*="rounded-lg"][class*="bg-"]:active,
+a[class*="rounded-xl"][class*="bg-"]:active,
+a[class*="rounded-lg"][class*="border"]:active,
+a[class*="rounded-xl"][class*="border"]:active,
+a[class*="rounded-2xl"][class*="border"]:active {
+  transform: scale(0.97) translateY(0.5px);
+}
+
+button:not(:disabled):hover,
+a[role="button"]:hover,
+a[class*="rounded-lg"][class*="bg-"]:hover,
+a[class*="rounded-xl"][class*="bg-"]:hover {
+  box-shadow: 0 4px 12px rgba(10, 25, 58, 0.14);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Smooth page enter transition without trapping popovers in a stuck stacking context */
+main {
+  animation: marglyFadeIn 200ms var(--margly-ease);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.margly-hero-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(10, 22, 52, 0.96) 0%,
+    rgba(10, 28, 68, 0.88) 44%,
+    rgba(10, 28, 68, 0.42) 72%,
+    rgba(10, 22, 52, 0.25) 100%
+  );
+}
+
+@media (max-width: 768px) {
+  .margly-hero-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(10, 22, 52, 0.92) 0%,
+      rgba(10, 28, 68, 0.86) 60%,
+      rgba(10, 22, 52, 0.94) 100%
+    );
+  }
+}
+
+.margly-fade-in {
+  animation: marglyFadeIn 0.5s var(--margly-ease) both;
+}
+
+@keyframes marglyFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

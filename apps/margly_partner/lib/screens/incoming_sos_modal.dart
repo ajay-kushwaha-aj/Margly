@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:margly_core/margly_core.dart';
 
+import '../services/partner_siren_service.dart';
 import '../state/partner_providers.dart';
 
 /// High-urgency dark modal designed to wake over locked Android screen on SOS alert.
@@ -20,11 +21,13 @@ class _IncomingSosModalState extends ConsumerState<IncomingSosModal> {
   static const int _initialSeconds = 45;
   int _remaining = _initialSeconds;
   bool _playingVoice = false;
+  bool _sirenMuted = false;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    PartnerSirenService.start();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) {
         t.cancel();
@@ -32,6 +35,7 @@ class _IncomingSosModalState extends ConsumerState<IncomingSosModal> {
       }
       if (_remaining <= 1) {
         t.cancel();
+        PartnerSirenService.stop();
         ref.read(incomingSosProvider.notifier).state = null;
       } else {
         setState(() => _remaining -= 1);
@@ -42,7 +46,17 @@ class _IncomingSosModalState extends ConsumerState<IncomingSosModal> {
   @override
   void dispose() {
     _timer?.cancel();
+    PartnerSirenService.stop();
     super.dispose();
+  }
+
+  void _toggleSirenMute() {
+    setState(() => _sirenMuted = !_sirenMuted);
+    if (_sirenMuted) {
+      PartnerSirenService.stop();
+    } else {
+      PartnerSirenService.start();
+    }
   }
 
   @override
@@ -72,13 +86,39 @@ class _IncomingSosModalState extends ConsumerState<IncomingSosModal> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.notifications_active, color: Colors.white, size: 22),
-                        const SizedBox(width: 8),
-                        Text(
-                          s.t('incoming_sos'),
-                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                        const SizedBox(width: 36),
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.notifications_active, color: Colors.white, size: 22),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  s.t('incoming_sos'),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: _sirenMuted ? 'Unmute siren' : 'Mute siren',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                          icon: Icon(
+                            _sirenMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                          onPressed: _toggleSirenMute,
                         ),
                       ],
                     ),
@@ -128,34 +168,130 @@ class _IncomingSosModalState extends ConsumerState<IncomingSosModal> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Text(
-                                  job.truckType.label,
-                                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
-                                ),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  width: 68,
+                                  height: 68,
+                                  padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
-                                    color: MarglyColors.danger,
-                                    borderRadius: BorderRadius.circular(999),
+                                    color: MarglyColors.midnightSlate,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: MarglyColors.highwayOrange.withValues(alpha: 0.45),
+                                    ),
                                   ),
-                                  child: Text(
-                                    job.priority == JobPriority.emergency ? 'EMERGENCY SOS' : 'STANDARD',
-                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                  child: Image.asset(
+                                    'assets/images/issue_${job.issue.code}.png',
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.build_rounded,
+                                      color: MarglyColors.highwayOrange,
+                                      size: 32,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        job.truckType.label,
+                                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        job.issue.label(isHi),
+                                        style: const TextStyle(color: MarglyColors.highwayOrange, fontSize: 18, fontWeight: FontWeight.w800),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: MarglyColors.danger,
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          job.priority == JobPriority.emergency ? 'EMERGENCY SOS' : 'STANDARD',
+                                          style: const TextStyle(color: Colors.white, fontSize: 10.2, fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              job.issue.label(isHi),
-                              style: const TextStyle(color: MarglyColors.highwayOrange, fontSize: 19, fontWeight: FontWeight.w800),
                             ),
                             const SizedBox(height: 10),
                             Text(job.landmarkText, style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 14.5)),
                             Text('Side: ${job.highwayDirection}', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13)),
                             const SizedBox(height: 12),
+                            if (job.vehicleColorOption != null || job.hasVehiclePhoto) ...[
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  if (job.vehicleColorOption != null)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: MarglyColors.midnightSlate,
+                                        borderRadius: BorderRadius.circular(999),
+                                        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 11,
+                                            height: 11,
+                                            decoration: BoxDecoration(
+                                              color: Color(job.vehicleColorOption!.colorHex),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(color: Colors.white54),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            isHi
+                                                ? 'रंग: ${job.vehicleColorOption!.label(true)}'
+                                                : 'Color: ${job.vehicleColorOption!.label(false)}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11.8,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (job.hasVehiclePhoto)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: MarglyColors.emerald.withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.photo_camera_rounded, size: 13, color: MarglyColors.emerald),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            isHi ? 'गाड़ी का फ़ोटो उपलब्ध' : 'Vehicle photo attached',
+                                            style: const TextStyle(
+                                              color: MarglyColors.emerald,
+                                              fontSize: 11.8,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                            ],
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -196,8 +332,28 @@ class _IncomingSosModalState extends ConsumerState<IncomingSosModal> {
                     color: MarglyColors.emeraldDark,
                     onPressed: () async {
                       _timer?.cancel();
-                      await repo.acceptIncomingJob(job, isPro: isPro);
-                      ref.read(incomingSosProvider.notifier).state = null;
+                      unawaited(PartnerSirenService.stop());
+                      try {
+                        await repo.acceptIncomingJob(job, isPro: isPro);
+                        if (!mounted) return;
+                        ref.read(incomingSosProvider.notifier).state = null;
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              e is StateError
+                                  ? e.message
+                                  : (isHi
+                                      ? 'यह जॉब किसी अन्य मैकेनिक ने स्वीकार कर ली है।'
+                                      : 'Job already accepted by another mechanic.'),
+                            ),
+                            backgroundColor: MarglyColors.danger,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        ref.read(incomingSosProvider.notifier).state = null;
+                      }
                     },
                   ),
                   const SizedBox(height: 12),
@@ -206,6 +362,7 @@ class _IncomingSosModalState extends ConsumerState<IncomingSosModal> {
                     child: OutlinedButton.icon(
                       onPressed: () {
                         _timer?.cancel();
+                        PartnerSirenService.stop();
                         ref.read(incomingSosProvider.notifier).state = null;
                       },
                       style: OutlinedButton.styleFrom(

@@ -30,6 +30,23 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    // Idempotency guard: ignore duplicate webhook deliveries from Razorpay retries
+    const eventId =
+      req.headers.get("x-razorpay-event-id") ??
+      `${event.event}:${event.payload?.payment?.entity?.id ?? event.payload?.subscription?.entity?.id ?? event.payload?.payout?.entity?.id ?? ""}`;
+    if (eventId && !eventId.endsWith(":")) {
+      const { error: dupErr } = await supabase.from("webhook_events").insert({
+        provider: "razorpay",
+        event_id: eventId,
+        event_type: String(event.event ?? "unknown"),
+      });
+      if (dupErr?.code === "23505") {
+        return new Response(JSON.stringify({ ok: true, duplicate: true }), {
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+
     if (event.event === "payment.captured") {
       const entity = event.payload.payment.entity;
       const jobId = entity.notes?.job_id;
@@ -46,14 +63,14 @@ Deno.serve(async (req) => {
         }).eq("id", jobId).select("mechanic_id, total_amount, commission_amount, mechanic_net_payout").single();
 
         if (job?.mechanic_id) {
-          await supabase.from("mechanic_payouts").insert({
+          await supabase.from("mechanic_payouts").upsert({
             mechanic_id: job.mechanic_id,
             job_id: jobId,
             gross_amount_inr: job.total_amount,
             commission_deducted_inr: job.commission_amount,
             net_payout_inr: job.mechanic_net_payout,
             status: "pending",
-          });
+          }, { onConflict: "job_id", ignoreDuplicates: true });
         }
       }
     } else if (event.event === "subscription.activated" || event.event === "subscription.charged") {

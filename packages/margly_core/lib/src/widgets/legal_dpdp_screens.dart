@@ -25,22 +25,22 @@ abstract final class MarglyLegalDocs {
   static List<LegalSection> sections(LegalDocType type) => switch (type) {
         LegalDocType.terms => const [
             LegalSection(
-              '1. Platform Role',
-              '1. प्लेटफ़ॉर्म की भूमिका',
-              'Margly is a digital marketplace connecting commercial truck drivers and fleet owners with independent, KYC-verified roadside mechanics across Indian highways.',
-              'मार्गली एक डिजिटल मार्केटप्लेस है जो भारतीय हाइवे पर ट्रक ड्राइवरों व फ़्लीट मालिकों को स्वतंत्र, KYC-वेरिफ़ाइड मैकेनिकों से जोड़ता है।',
+              '1. Platform Role (IT Act Sec. 79)',
+              '1. प्लेटफ़ॉर्म की भूमिका (IT Act धारा 79)',
+              'Margly is a digital marketplace intermediary connecting commercial truck drivers and fleet owners with independent, verified roadside mechanics. Mechanics are independent service providers, not Margly employees.',
+              'मार्गली एक डिजिटल मार्केटप्लेस मध्यस्थ है जो ट्रक ड्राइवरों व फ़्लीट मालिकों को स्वतंत्र, वेरिफ़ाइड मैकेनिकों से जोड़ता है। मैकेनिक स्वतंत्र सेवा प्रदाता हैं, मार्गली के कर्मचारी नहीं।',
             ),
             LegalSection(
-              '2. Transparent Quotes & Dual OTP',
-              '2. पारदर्शी कोट और डबल OTP',
-              'Any repair beyond the base inspection charge requires explicit quote approval by the driver or authorized fleet owner. Start OTP verifies arrival and End OTP confirms completion.',
-              'बेस इंस्पेक्शन चार्ज से ऊपर किसी भी रिपेयर के लिए ड्राइवर या फ़्लीट मालिक का कोट अप्रूवल ज़रूरी है। Start OTP आगमन और End OTP काम पूरा होने की पुष्टि करता है।',
+              '2. Transparent Fees, Quotes & Dual OTP',
+              '2. पारदर्शी शुल्क, कोट और डबल OTP',
+              'Base inspection (₹300), emergency/night surge (₹299 for 22:00–06:00 IST; ₹0 on Fleet Plan), 0% commission on spare parts, and 10% Free / 5% Pro commission on labour + inspection apply. Repair work beyond inspection requires explicit quote approval. Start OTP confirms arrival and End OTP confirms completion.',
+              'बेस इंस्पेक्शन (₹300), इमरजेंसी/रात चार्ज (₹299, 22:00–06:00 IST; फ़्लीट प्लान पर ₹0), स्पेयर पार्ट्स पर 0% कमीशन और लेबर + इंस्पेक्शन पर 10% (Pro पर 5%) कमीशन लागू है। इंस्पेक्शन से ऊपर हर काम के लिए कोट अप्रूवल ज़रूरी है।',
             ),
             LegalSection(
-              '3. Fair Usage & Anti-Fraud',
-              '3. उचित उपयोग और फ्रॉड सुरक्षा',
-              'Repeated fake requests or deliberate cancellations may trigger account review, flagging, or temporary suspension to protect highway mechanics.',
-              'बार-बार फ़ेक रिक्वेस्ट या जानबूझकर कैंसिल करने पर मैकेनिकों की सुरक्षा हेतु खाता फ्लैग या अस्थायी रूप से ब्लॉक किया जा सकता है।',
+              '3. Safety, Anti-Fraud & NHAI 1033',
+              '3. सुरक्षा, फ्रॉड रोकथाम और NHAI 1033',
+              'Users must be 18+. Fake SOS requests, repeated cancellations, OTP bypassing, or harassment may lead to suspension. Margly is not a police/ambulance service — dial 112 or NHAI 1033 in emergencies.',
+              'उपयोगकर्ता की आयु 18+ होनी चाहिए। फ़ेक SOS, बार-बार कैंसिलेशन या दुर्व्यवहार पर खाता सस्पेंड हो सकता है। आपात स्थिति में 112 या NHAI 1033 पर कॉल करें।',
             ),
           ],
         LegalDocType.privacy => const [
@@ -85,36 +85,36 @@ abstract final class MarglyLegalDocs {
           ],
         LegalDocType.dpdpNotice => const [
             LegalSection(
-              'Purpose Limitation (DPDP Sec. 4 & 6)',
-              'उद्देश्य सीमा (DPDP धारा 4 व 6)',
-              'Under India’s Digital Personal Data Protection Act, 2023, Margly processes your personal data strictly on clear, itemized, revocable consent for breakdown dispatch, OTP safety, and GST invoicing.',
-              'भारत के डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम, 2023 (DPDP Act) के तहत, मार्गली आपका डेटा केवल ब्रेकडाउन डिस्पैच, OTP सुरक्षा और GST बिलिंग के लिए स्पष्ट व वापस लेने योग्य सहमति पर प्रोसेस करता है।',
+              'Legal Status (DPDP Act, 2023 & Rules, 2025)',
+              'कानूनी स्थिति (DPDP Act, 2023 व Rules, 2025)',
+              'Draft v1.0 (27 Dec 2026). DPDP Rules, 2025 were notified on 13 Nov 2025: Phase 1 (Board setup, Nov 2025) and Phase 2 (Consent Managers, Nov 2026) are in force; Phase 3 full enforcement (notice, consent, 72-hr breach reporting, rights & penalties) begins 13 May 2027. Margly is aligned as a pre-Phase-3 DPDP-ready draft.',
+              'ड्राफ़्ट v1.0 (27 दिसंबर 2026)। DPDP Rules, 2025 (13 नवंबर 2025 को अधिसूचित) के अनुसार फ़ेज़ 1 (बोर्ड गठन) और फ़ेज़ 2 (कंसेंट मैनेजर) लागू हो चुके हैं, जबकि फ़ेज़ 3 (मुख्य नियम, 72-घंटे ब्रीच रिपोर्टिंग व जुर्माना) 13 मई 2027 से लागू होगा। मार्गली फ़िलहाल प्री-फ़ेज़-3 DPDP-रेडी ड्राफ़्ट पर है।',
             ),
             LegalSection(
               'Your Rights as a Data Principal (Sec. 11–14)',
               'डेटा प्रिंसिपल के आपके अधिकार (धारा 11–14)',
-              'You hold the right to: (a) access a summary of your personal data, (b) correct inaccurate details, (c) withdraw optional consents anytime, (d) request account erasure, and (e) raise grievances directly to our Grievance Officer.',
-              'आपको अधिकार है: (क) अपना डेटा सारांश देखने का, (ख) गलत डेटा सुधारने का, (ग) वैकल्पिक सहमति कभी भी वापस लेने का, (घ) खाता/डेटा मिटाने का अनुरोध करने का, और (ङ) शिकायत निवारण अधिकारी से संपर्क करने का।',
+              'You hold the right to: (a) access a summary of your personal data, (b) correct inaccurate details, (c) withdraw optional consents anytime, (d) request account erasure, (e) nominate an authorized person (Sec. 14), and (f) raise grievances before escalating to the DPBI (Sec. 13).',
+              'आपको अधिकार है: (क) डेटा सारांश देखने का, (ख) गलत डेटा सुधारने का, (ग) वैकल्पिक सहमति वापस लेने का, (घ) खाता/डेटा मिटाने का अनुरोध करने का, (ङ) नामांकन (धारा 14), और (च) शिकायत निवारण (धारा 13)।',
             ),
             LegalSection(
               'Statutory Retention Exception (Sec. 8(7))',
               'कानूनी रिकॉर्ड अपवाद (धारा 8(7))',
-              'Upon erasure request, profile and live media are purged within 30 days. Completed GST tax invoices and immutable audit logs are retained solely as required under Indian tax law.',
-              'डेटा हटाने के अनुरोध पर प्रोफ़ाइल और मीडिया 30 दिनों में हटा दिए जाते हैं। केवल भारतीय टैक्स कानून के तहत ज़रूरी GST इनवॉइस और ऑडिट रिकॉर्ड सुरक्षित रखे जाते हैं।',
+              'Upon erasure request, profile and non-statutory media are purged within 30 days. Completed GST tax invoices and immutable audit logs are retained solely as required under Indian tax/cyber law.',
+              'डेटा हटाने के अनुरोध पर प्रोफ़ाइल और मीडिया 30 दिनों में हटा दिए जाते हैं। केवल भारतीय टैक्स व साइबर कानून के तहत ज़रूरी GST इनवॉइस और ऑडिट रिकॉर्ड सुरक्षित रखे जाते हैं।',
             ),
           ],
         LegalDocType.grievance => const [
             LegalSection(
-              'Data Protection & Grievance Officer',
-              'डेटा संरक्षण एवं शिकायत निवारण अधिकारी',
-              'Officer: Margly Grievance Desk\nEntity: Margly Logistics Tech Pvt. Ltd.\nEmail: grievance@margly.in\nSupport: support@margly.in\nNHAI Emergency Helpline: 1033',
-              'अधिकारी: मार्गली शिकायत निवारण डेस्क\nकंपनी: Margly Logistics Tech Pvt. Ltd.\nईमेल: grievance@margly.in\nसपोर्ट: support@margly.in\nNHAI आपातकालीन हेल्पलाइन: 1033',
+              'Data Protection & Grievance Officer (Draft)',
+              'डेटा संरक्षण एवं शिकायत निवारण अधिकारी (ड्राफ़्ट)',
+              'Officer: [Name — To be confirmed]\nEntity: [Legal Entity Name — To be confirmed]\nEmail: [grievance@margly.in]\nSupport: [support@margly.in]\nNHAI Emergency Helpline: 1033',
+              'अधिकारी: [नाम — पुष्टि बाकी]\nसंस्था: [कंपनी का नाम — पुष्टि बाकी]\nईमेल: [grievance@margly.in]\nसपोर्ट: [support@margly.in]\nNHAI आपातकालीन हेल्पलाइन: 1033',
             ),
             LegalSection(
-              'Resolution Timeline',
-              'शिकायत समाधान समय-सीमा',
-              'Acknowledgement within 48 hours and formal resolution within 30 days as mandated under the DPDP Act, 2023 and IT Rules.',
-              'DPDP Act, 2023 और IT नियमों के अनुसार 48 घंटों में पावती और अधिकतम 30 दिनों में आधिकारिक समाधान।',
+              'Resolution Timeline (Rule 14(3))',
+              'शिकायत समाधान समय-सीमा (नियम 14(3))',
+              'Target acknowledgement within 48 hours and resolution within 30 days (within the statutory 90-day maximum cap under DPDP Rules, 2025).',
+              'लक्ष्य: 48 घंटों में पावती और 30 दिनों के भीतर समाधान (DPDP Rules, 2025 की अधिकतम 90-दिन सीमा के भीतर)।',
             ),
           ],
       };
@@ -154,9 +154,9 @@ class MarglyLegalDocScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           isHi
-                              ? 'अंतिम अपडेट: 27 दिसंबर 2026 · DPDP Act, 2023 अनुपालन'
-                              : 'Last updated: 27 Dec 2026 · DPDP Act, 2023 Compliant',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: MarglyColors.emeraldDark),
+                              ? 'ड्राफ़्ट v1.0 · दिनांक: 27 दिसंबर 2026 · DPDP Act, 2023 & Rules, 2025'
+                              : 'Draft v1.0 · Date: 27 Dec 2026 · DPDP Act, 2023 & Rules, 2025',
+                          style: const TextStyle(fontSize: 12.2, fontWeight: FontWeight.w700, color: MarglyColors.emeraldDark),
                         ),
                       ),
                     ],
@@ -446,26 +446,41 @@ class DpdpLoginConsentRow extends StatelessWidget {
             style: const TextStyle(fontSize: 12.2, height: 1.35),
           ),
         ),
-        Wrap(
-          spacing: 4,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             TextButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => MarglyLegalDocScreen(docType: LegalDocType.terms, language: language)),
               ),
-              child: Text(isHi ? 'शर्तें' : 'Terms', style: const TextStyle(fontSize: 11.5)),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(isHi ? 'शर्तें' : 'Terms', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => MarglyLegalDocScreen(docType: LegalDocType.privacy, language: language)),
               ),
-              child: Text(isHi ? 'गोपनीयता' : 'Privacy', style: const TextStyle(fontSize: 11.5)),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(isHi ? 'गोपनीयता' : 'Privacy', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => MarglyLegalDocScreen(docType: LegalDocType.dpdpNotice, language: language)),
               ),
-              child: const Text('DPDP Act', style: TextStyle(fontSize: 11.5)),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('DPDP Act', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             ),
           ],
         ),

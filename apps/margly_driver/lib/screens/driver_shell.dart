@@ -28,36 +28,83 @@ class DriverShell extends ConsumerWidget {
       _ => MarglySettingsProfileScreen(
           userName: user.name,
           phone: user.phone,
+          userId: user.id,
           roleLabel: 'Driver / Truck Owner',
           isVerified: user.isKycVerified,
           isProOrFleet: user.hasActiveFleetPlan,
           language: lang,
+          emergencyContacts: ref.watch(driverEmergencyContactsProvider),
+          onEmergencyContactsChanged: (updated) =>
+              ref.read(driverEmergencyContactsProvider.notifier).state = updated,
+          appliedReferralCode: ref.watch(driverAppliedReferralProvider),
+          onReferralCodeApplied: (code) =>
+              ref.read(driverAppliedReferralProvider.notifier).state = code,
           onLanguageChanged: (l) => ref.read(driverLanguageProvider.notifier).state = l,
-          onNameUpdated: (name) => ref.read(driverUserProvider.notifier).state = AppUser(
+          onNameUpdated: (name) {
+            ref.read(driverUserProvider.notifier).state = AppUser(
+              id: user.id,
+              role: user.role,
+              name: name,
+              phone: user.phone,
+              isKycVerified: user.isKycVerified,
+              hasActiveFleetPlan: user.hasActiveFleetPlan,
+              fleetName: user.fleetName,
+            );
+            if (MarglySupabase.isLive) {
+              MarglySupabase.updateUserName(name);
+            }
+          },
+          onSubscriptionChanged: (active) =>
+              ref.read(driverUserProvider.notifier).state = AppUser(
             id: user.id,
             role: user.role,
-            name: name,
+            name: user.name,
             phone: user.phone,
             isKycVerified: user.isKycVerified,
-            hasActiveFleetPlan: user.hasActiveFleetPlan,
-            fleetName: user.fleetName,
+            hasActiveFleetPlan: active,
+            fleetName: active ? 'Bharat Cargo Logistics' : null,
           ),
-          onLogout: () => ref.read(driverStageProvider.notifier).state = DriverStage.splash,
+          recentWork: ref
+              .read(driverRepositoryProvider)
+              .getJobHistory()
+              .take(4)
+              .map(
+                (j) => MarglyRecentWorkItem(
+                  jobCode: j.jobCode,
+                  title: '${j.truckRegistration} • ${j.issue.label(lang == AppLanguage.hi)}',
+                  subtitle: j.landmarkText,
+                  amountLabel: '₹${j.totalAmount}',
+                  statusLabel: j.status.name.toUpperCase(),
+                ),
+              )
+              .toList(),
+          onLogout: () async {
+            await MarglySupabase.signOut();
+            ref.read(driverStageProvider.notifier).state = DriverStage.login;
+          },
         ),
     };
 
-    return Scaffold(
+    return MarglyDoubleBackExit(
+      language: lang,
+      onInterceptBack: () {
+        final history = ref.read(driverTabHistoryProvider);
+        final popped = MarglyTabHistory.pop(history);
+        if (popped != null) {
+          ref.read(driverTabHistoryProvider.notifier).state = popped.$1;
+          ref.read(driverTabIndexProvider.notifier).state = popped.$2;
+          return true;
+        }
+        return false;
+      },
+      child: Scaffold(
       appBar: AppBar(
         titleSpacing: 14,
-        title: Row(
-          children: [
-            Image.asset('assets/images/margly_emblem_white.png', height: 28),
-            const SizedBox(width: 8),
-            Text(
-              s.t('app_name'),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-            ),
-          ],
+        title: Image.asset(
+          'assets/images/margly_logo_horizontal_white.png',
+          height: 30,
+          fit: BoxFit.contain,
+          semanticLabel: s.t('app_name'),
         ),
         actions: [
           IconButton(
@@ -77,37 +124,45 @@ class DriverShell extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          MockModeBanner(text: s.t('mock_banner')),
+          if (!MarglySupabase.isLive) MockModeBanner(text: s.t('mock_banner')),
           Expanded(child: body),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => ref.read(driverTabIndexProvider.notifier).state = i,
-        backgroundColor: Colors.white,
-        indicatorColor: MarglyColors.orangeTint,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.sos_outlined),
-            selectedIcon: const Icon(Icons.sos, color: MarglyColors.highwayOrange),
+      bottomNavigationBar: MarglyFloatingPillNavBar(
+        currentIndex: tab,
+        onTap: (i) {
+          final history = ref.read(driverTabHistoryProvider);
+          ref.read(driverTabHistoryProvider.notifier).state =
+              MarglyTabHistory.push(history, i);
+          ref.read(driverTabIndexProvider.notifier).state = i;
+        },
+        items: [
+          MarglyPillNavItem(
+            icon: Icons.emergency_outlined,
+            selectedIcon: Icons.emergency_rounded,
             label: lang == AppLanguage.hi ? 'SOS सहायता' : 'SOS Help',
+            activeColor: MarglyColors.highwayOrange,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.local_shipping_outlined),
-            selectedIcon: const Icon(Icons.local_shipping, color: MarglyColors.royalBlue),
-            label: lang == AppLanguage.hi ? 'मेरे ट्रक' : 'My Trucks',
+          MarglyPillNavItem(
+            icon: Icons.local_shipping_outlined,
+            selectedIcon: Icons.local_shipping_rounded,
+            label: lang == AppLanguage.hi ? 'मेरे व्हीकल' : 'My Vehicles',
+            activeColor: MarglyColors.royalBlue,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.receipt_long_outlined),
-            selectedIcon: const Icon(Icons.receipt_long, color: MarglyColors.royalBlue),
+          MarglyPillNavItem(
+            icon: Icons.receipt_long_outlined,
+            selectedIcon: Icons.receipt_long_rounded,
             label: lang == AppLanguage.hi ? 'हिस्ट्री' : 'History',
+            activeColor: MarglyColors.royalBlue,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person, color: MarglyColors.royalBlue),
+          MarglyPillNavItem(
+            icon: Icons.person_outline_rounded,
+            selectedIcon: Icons.person_rounded,
             label: lang == AppLanguage.hi ? 'प्रोफ़ाइल' : 'Profile',
+            activeColor: MarglyColors.royalBlue,
           ),
         ],
+      ),
       ),
     );
   }

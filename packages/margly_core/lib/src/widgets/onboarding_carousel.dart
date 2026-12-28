@@ -85,21 +85,39 @@ class _MarglyOnboardingCarouselState extends State<MarglyOnboardingCarousel> {
                   // Top Bar: Brand mark + Badge + Language toggle + Skip
                   Row(
                     children: [
-                      Image.asset('assets/images/margly_emblem_white.png', height: 28),
-                      const SizedBox(width: 8),
-                      if (widget.badgeLabel != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: MarglyColors.emerald,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            widget.badgeLabel!,
-                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Image.asset(
+                                  'assets/images/margly_logo_horizontal_white.png',
+                                  height: widget.badgeLabel != null ? 24 : 28,
+                                  fit: BoxFit.contain,
+                                  semanticLabel: 'Margly',
+                                ),
+                              ),
+                              if (widget.badgeLabel != null) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: MarglyColors.emerald,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    widget.badgeLabel!,
+                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                      const Spacer(),
+                      ),
+                      const SizedBox(width: 8),
                       LanguageTogglePill(
                         current: widget.language,
                         onToggle: widget.onToggleLanguage,
@@ -132,14 +150,11 @@ class _MarglyOnboardingCarouselState extends State<MarglyOnboardingCarousel> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(24),
-                                      child: Image.asset(
-                                        slide.imageAsset,
-                                        height: imgSize,
-                                        width: imgSize,
-                                        fit: BoxFit.contain,
-                                      ),
+                                    Image.asset(
+                                      slide.imageAsset,
+                                      height: imgSize,
+                                      width: imgSize,
+                                      fit: BoxFit.contain,
                                     ),
                                     const SizedBox(height: 18),
                                     Text(

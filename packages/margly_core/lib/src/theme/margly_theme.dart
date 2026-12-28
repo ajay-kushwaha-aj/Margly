@@ -57,6 +57,7 @@ abstract final class MarglyTheme {
 
     return base.copyWith(
       scaffoldBackgroundColor: MarglyColors.pearlCanvas,
+      splashFactory: InkSparkle.splashFactory,
       textTheme: base.textTheme.apply(
         bodyColor: MarglyColors.textPrimary,
         displayColor: MarglyColors.textPrimary,
@@ -128,6 +129,15 @@ abstract final class MarglyTheme {
           shape: const StadiumBorder(),
           textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
           elevation: 0,
+          animationDuration: const Duration(milliseconds: 140),
+          splashFactory: InkSparkle.splashFactory,
+        ).copyWith(
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return Colors.white.withValues(alpha: 0.22);
+            }
+            return null;
+          }),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -135,6 +145,15 @@ abstract final class MarglyTheme {
           minimumSize: const Size(64, 50),
           shape: const StadiumBorder(),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          animationDuration: const Duration(milliseconds: 140),
+          splashFactory: InkSparkle.splashFactory,
+        ).copyWith(
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return Colors.white.withValues(alpha: 0.20);
+            }
+            return null;
+          }),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -143,6 +162,33 @@ abstract final class MarglyTheme {
           shape: const StadiumBorder(),
           side: const BorderSide(color: MarglyColors.border),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          animationDuration: const Duration(milliseconds: 140),
+          splashFactory: InkSparkle.splashFactory,
+        ).copyWith(
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return primaryAccent.withValues(alpha: 0.12);
+            }
+            return null;
+          }),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          animationDuration: const Duration(milliseconds: 120),
+          splashFactory: InkSparkle.splashFactory,
+        ).copyWith(
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) {
+              return primaryAccent.withValues(alpha: 0.12);
+            }
+            return null;
+          }),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          splashFactory: InkSparkle.splashFactory,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(

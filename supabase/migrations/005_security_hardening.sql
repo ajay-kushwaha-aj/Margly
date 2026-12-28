@@ -6,7 +6,7 @@
 
 -- 1. Cryptographically secure 4-digit OTP generator (replaces weak random())
 CREATE OR REPLACE FUNCTION public.generate_secure_otp()
-RETURNS TEXT LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+RETURNS TEXT LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = public, extensions, pg_temp AS $$
 DECLARE
   v_bytes BYTEA := gen_random_bytes(4);
   v_num BIGINT;
@@ -52,7 +52,7 @@ CREATE OR REPLACE FUNCTION public.check_rate_limit(
   p_subject_key TEXT,
   p_max_hits INT,
   p_window_seconds INT
-) RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+) RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions, pg_temp AS $$
 DECLARE
   v_window TIMESTAMPTZ := to_timestamp(floor(extract(epoch FROM now()) / p_window_seconds) * p_window_seconds);
   v_hits INT;
@@ -80,7 +80,7 @@ WHERE id = 'mechanic-kyc';
 
 -- 5. Enforce 7-day expiry on public tracking token lookups
 CREATE OR REPLACE FUNCTION public.get_public_tracking(p_token UUID)
-RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, extensions, pg_temp AS $$
   SELECT jsonb_build_object(
     'job_code', j.job_code,
     'status', j.status,

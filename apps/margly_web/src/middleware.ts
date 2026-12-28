@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canAccessModule, isAdminRole, moduleForAdminPath } from "@/lib/rbac";
 
 // Edge-safe sliding window rate limiter (use Redis/Upstash in multi-region prod)
 const ipBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -47,6 +48,16 @@ export function middleware(req: NextRequest) {
       const loginUrl = new URL("/login", req.url);
       loginUrl.searchParams.set("next", pathname);
       return NextResponse.redirect(loginUrl);
+    }
+
+    // Strict RBAC gate for /admin/* modules (reads role cookie set by server login)
+    const moduleKey = moduleForAdminPath(pathname);
+    const roleCookie = req.cookies.get("margly_admin_role")?.value;
+    if (moduleKey && roleCookie && isAdminRole(roleCookie) && !canAccessModule(roleCookie, moduleKey)) {
+      return new NextResponse("Forbidden: insufficient admin role for this module", {
+        status: 403,
+        headers: { "X-Request-Id": requestId },
+      });
     }
   }
 

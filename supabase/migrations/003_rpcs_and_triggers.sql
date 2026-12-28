@@ -2,9 +2,11 @@
 -- Margly Platform — Migration 003: Atomic RPCs, Geo Search, Quote & Admin Ops
 -- ============================================================================
 
+SET search_path TO public, extensions;
+
 -- Helper: read numeric config safely
 CREATE OR REPLACE FUNCTION public.get_config_int(p_key TEXT, p_default INT)
-RETURNS INT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+RETURNS INT LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, extensions AS $$
   SELECT COALESCE((value)::text::int, p_default) FROM public.app_config WHERE key = p_key;
 $$;
 
@@ -12,7 +14,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.write_audit_log(
   p_action TEXT, p_entity_type TEXT, p_entity_id TEXT,
   p_before JSONB, p_after JSONB, p_reason TEXT DEFAULT NULL
-) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_role TEXT := COALESCE(public.current_admin_role(), 'system');
 BEGIN
   INSERT INTO public.admin_audit_logs(actor_id, actor_role, action, entity_type, entity_id, before_state, after_state, reason)
@@ -22,7 +24,7 @@ $$;
 
 -- Helper: check IST night surge window (22:00 - 06:00 default)
 CREATE OR REPLACE FUNCTION public.is_night_surge_ist(p_ts TIMESTAMPTZ DEFAULT now())
-RETURNS BOOLEAN LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+RETURNS BOOLEAN LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE
   v_hour INT := EXTRACT(HOUR FROM (p_ts AT TIME ZONE 'Asia/Kolkata'));
   v_start INT := 22;
@@ -65,7 +67,7 @@ RETURNS TABLE(
   distance_km NUMERIC,
   fcm_token TEXT
 )
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE
   v_point GEOGRAPHY := ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography;
   v_heartbeat_mins INT := public.get_config_int('mechanic_heartbeat_minutes', 10);
@@ -117,7 +119,7 @@ CREATE OR REPLACE FUNCTION public.create_job(
   p_fleet_id UUID DEFAULT NULL,
   p_vehicle_id UUID DEFAULT NULL
 )
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE
   v_driver_id UUID := auth.uid();
   v_trust TEXT;
@@ -197,7 +199,7 @@ $$;
 -- 3. ATOMIC JOB ACCEPT (Row-locked — prevents double acceptance race condition)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.accept_job(p_job_id UUID)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE
   v_mech_id UUID := auth.uid();
   v_job public.jobs%ROWTYPE;
@@ -251,7 +253,7 @@ $$;
 -- 4. OTP VERIFICATION (Mechanic never reads OTP — submits for check)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.verify_start_otp(p_job_id UUID, p_otp TEXT)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_job public.jobs%ROWTYPE;
 BEGIN
   SELECT * INTO v_job FROM public.jobs WHERE id = p_job_id AND mechanic_id = auth.uid() FOR UPDATE;
@@ -270,7 +272,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.verify_end_otp(p_job_id UUID, p_otp TEXT)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_job public.jobs%ROWTYPE;
 BEGIN
   SELECT * INTO v_job FROM public.jobs WHERE id = p_job_id AND mechanic_id = auth.uid() FOR UPDATE;
@@ -293,7 +295,7 @@ $$;
 -- 5. ITEMIZED QUOTE SUBMISSION & APPROVAL (0% on parts, 10%/5% on labour+insp)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.submit_quote(p_job_id UUID, p_items JSONB, p_notes TEXT DEFAULT NULL)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE
   v_job public.jobs%ROWTYPE;
   v_parts INT := 0;
@@ -355,7 +357,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.respond_quote(p_quote_id UUID, p_approve BOOLEAN)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_q public.quotes%ROWTYPE; v_job public.jobs%ROWTYPE;
 BEGIN
   SELECT * INTO v_q FROM public.quotes WHERE id = p_quote_id FOR UPDATE;
@@ -391,7 +393,7 @@ $$;
 -- 6. PUBLIC LIVE TRACKING LINK (No login required — strictly masked output)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.get_public_tracking(p_token UUID)
-RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, extensions AS $$
   SELECT jsonb_build_object(
     'job_code', j.job_code,
     'status', j.status,
@@ -429,7 +431,7 @@ $$;
 -- 7. ENTERPRISE ADMIN COMMAND CENTER RPCS (RBAC + Immutable Audit Logging)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.admin_global_search(p_query TEXT)
-RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_q TEXT := '%' || trim(p_query) || '%';
 BEGIN
   IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin access required'; END IF;
@@ -452,7 +454,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_force_assign_job(p_job_id UUID, p_mechanic_id UUID, p_reason TEXT)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_job public.jobs%ROWTYPE; v_mech public.mechanics%ROWTYPE;
 BEGIN
   IF NOT public.has_admin_role(ARRAY['super_admin', 'ops_dispatcher']) THEN RAISE EXCEPTION 'Forbidden'; END IF;
@@ -477,7 +479,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_review_kyc(p_mechanic_id UUID, p_decision TEXT, p_reason TEXT DEFAULT NULL)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_before TEXT;
 BEGIN
   IF NOT public.has_admin_role(ARRAY['super_admin', 'kyc_officer']) THEN RAISE EXCEPTION 'Forbidden'; END IF;
@@ -498,7 +500,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_update_app_config(p_key TEXT, p_value JSONB, p_reason TEXT DEFAULT NULL)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_before JSONB;
 BEGIN
   IF NOT public.has_admin_role(ARRAY['super_admin']) THEN RAISE EXCEPTION 'Super admin access required'; END IF;
@@ -513,7 +515,7 @@ END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_settle_payout(p_payout_id UUID, p_razorpay_payout_id TEXT DEFAULT NULL, p_note TEXT DEFAULT NULL)
-RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 DECLARE v_p public.mechanic_payouts%ROWTYPE;
 BEGIN
   IF NOT public.has_admin_role(ARRAY['super_admin', 'finance_manager']) THEN RAISE EXCEPTION 'Finance access required'; END IF;
@@ -528,7 +530,7 @@ $$;
 
 -- Trigger: refresh mechanic rating average on every new review
 CREATE OR REPLACE FUNCTION public.refresh_mechanic_rating()
-RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions AS $$
 BEGIN
   UPDATE public.mechanics
   SET rating_avg = COALESCE((SELECT ROUND(AVG(rating)::numeric, 2) FROM public.reviews WHERE to_user_id = NEW.to_user_id), 0)

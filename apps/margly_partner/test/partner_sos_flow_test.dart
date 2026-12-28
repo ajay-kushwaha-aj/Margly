@@ -8,9 +8,14 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: MarglyPartnerApp()));
     await tester.pumpAndSettle();
 
-    // Skip 4-slide onboarding -> Login -> Home
+    // Skip 4-slide onboarding -> Permissions -> Login -> Home
     await tester.tap(find.text('स्किप'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('अनुमति दें और आगे बढ़ें'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).at(0), 'Sharma Highway Truck Care');
+    await tester.enterText(find.byType(EditableText).at(1), '7510066167');
+    await tester.pump();
     final sendBtn = find.text('OTP भेजें');
     await tester.scrollUntilVisible(sendBtn, 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(sendBtn);

@@ -2,8 +2,9 @@
 -- Margly Platform — Migration 001: Core + Enterprise Admin Schema (PostGIS)
 -- ============================================================================
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA extensions;
+SET search_path TO public, extensions;
 
 -- ----------------------------------------------------------------------------
 -- 1. DYNAMIC APP CONFIG (Single Source of Truth for Pricing & Dispatch Rules)

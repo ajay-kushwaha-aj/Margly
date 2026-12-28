@@ -9,6 +9,7 @@ import '../models/models.dart';
 abstract class MarglyRepository {
   PricingConfig get pricing;
   Stream<BreakdownJob?> watchActiveJob();
+  Stream<JobCancellationEvent> watchJobCancellations();
   List<BreakdownJob> getJobHistory();
   List<Vehicle> getVehicles();
   EarningsSummary getPartnerEarnings();
@@ -32,10 +33,12 @@ abstract class MarglyRepository {
     required bool hasActiveFleetPlan,
     required bool hasVoiceNote,
     required int photoCount,
+    String? vehicleColor,
+    bool hasVehiclePhoto = false,
   });
 
   Future<void> triggerPanicSos(String jobId);
-  Future<void> cancelJob(String jobId);
+  Future<void> cancelJob(String jobId, {String? reason});
   Future<void> acceptIncomingJob(BreakdownJob job, {required bool isPro});
   Future<bool> verifyStartOtp(String jobId, String otp);
   Future<JobQuote> submitQuote(String jobId, List<QuoteItem> items, {required bool isPro, String? notes});
@@ -54,6 +57,7 @@ class MockMarglyRepository implements MarglyRepository {
   MockMarglyRepository({this.pricing = PricingConfig.defaults});
 
   final _jobController = StreamController<BreakdownJob?>.broadcast();
+  final _cancelController = StreamController<JobCancellationEvent>.broadcast();
   BreakdownJob? _activeJob;
   Timer? _dispatchTimer;
   bool _partnerIsPro = false;
@@ -65,7 +69,7 @@ class MockMarglyRepository implements MarglyRepository {
     id: 'mech-sharma-01',
     name: 'Rajesh Sharma',
     shopName: 'Sharma Highway Truck Care',
-    phone: '+919811223344',
+    phone: '+917510066167',
     rating: 4.8,
     totalJobs: 142,
     isVerified: true,
@@ -111,12 +115,19 @@ class MockMarglyRepository implements MarglyRepository {
       registrationNumber: 'HR55AB1234',
       truckType: TruckType.wheeler12,
       brandModel: 'Tata Prima 5530.S',
+      ownerName: 'Ramesh Yadav',
+      color: 'white',
+      hasPhoto: true,
+      photoPath: 'demo:camera',
     ),
     const Vehicle(
       id: 'veh-2',
       registrationNumber: 'RJ14GC8890',
       truckType: TruckType.wheeler14,
       brandModel: 'Ashok Leyland 4220',
+      ownerName: 'Bharat Cargo Logistics',
+      color: 'blue',
+      hasPhoto: false,
     ),
   ];
 
@@ -138,6 +149,16 @@ class MockMarglyRepository implements MarglyRepository {
       grossInr: 1400,
       commissionInr: 140,
       netInr: 1260,
+      paymentMode: 'cash',
+      isSettled: false,
+    ),
+    const LedgerEntry(
+      jobCode: 'MRG-51D44N',
+      title: 'Clutch Adjustment · 10-Wheeler',
+      dateLabel: '26 Dec',
+      grossInr: 1000,
+      commissionInr: 100,
+      netInr: 900,
       paymentMode: 'cash',
       isSettled: false,
     ),
@@ -177,6 +198,8 @@ class MockMarglyRepository implements MarglyRepository {
         totalAmount: 599,
         startOtp: '4821',
         endOtp: '7394',
+        vehicleColor: 'orange',
+        hasVehiclePhoto: true,
         createdAt: DateTime.now(),
       );
 
@@ -185,6 +208,10 @@ class MockMarglyRepository implements MarglyRepository {
     yield _activeJob;
     yield* _jobController.stream;
   }
+
+  @override
+  Stream<JobCancellationEvent> watchJobCancellations() =>
+      _cancelController.stream;
 
   @override
   List<BreakdownJob> getJobHistory() => List.unmodifiable(_history);
@@ -230,6 +257,21 @@ class MockMarglyRepository implements MarglyRepository {
   @override
   Future<void> payCommissionDue() async {
     _cashCommissionDue = 0;
+    for (var i = 0; i < _ledger.length; i++) {
+      final e = _ledger[i];
+      if (!e.isSettled) {
+        _ledger[i] = LedgerEntry(
+          jobCode: e.jobCode,
+          title: e.title,
+          dateLabel: e.dateLabel,
+          grossInr: e.grossInr,
+          commissionInr: e.commissionInr,
+          netInr: e.netInr,
+          paymentMode: e.paymentMode,
+          isSettled: true,
+        );
+      }
+    }
   }
 
   void _emit(BreakdownJob? job) {
@@ -252,6 +294,8 @@ class MockMarglyRepository implements MarglyRepository {
     required bool hasActiveFleetPlan,
     required bool hasVoiceNote,
     required int photoCount,
+    String? vehicleColor,
+    bool hasVehiclePhoto = false,
   }) async {
     final emergencyFee = pricing.calculateEmergencyFee(
       isEmergencyRequested: isEmergency,
@@ -283,6 +327,8 @@ class MockMarglyRepository implements MarglyRepository {
       totalAmount: pricing.baseInspectionFee + emergencyFee,
       startOtp: '4821',
       endOtp: '7394',
+      vehicleColor: vehicleColor,
+      hasVehiclePhoto: hasVehiclePhoto,
       createdAt: DateTime.now(),
     );
 
@@ -310,11 +356,36 @@ class MockMarglyRepository implements MarglyRepository {
   }
 
   @override
-  Future<void> cancelJob(String jobId) async {
+  Future<void> cancelJob(String jobId, {String? reason}) async {
     _dispatchTimer?.cancel();
     if (_activeJob?.id == jobId) {
-      _history.insert(0, _activeJob!.copyWith(status: JobStatus.cancelled));
+      final job = _activeJob!;
+      final isActiveCancellation = job.status != JobStatus.completed &&
+          job.status != JobStatus.inspectionOnly &&
+          (job.mechanic != null || (reason != null && reason.trim().isNotEmpty));
+      _history.insert(
+        0,
+        job.copyWith(
+          status: JobStatus.cancelled,
+          cancelReason: reason,
+        ),
+      );
       _emit(null);
+      if (isActiveCancellation) {
+        _cancelController.add(
+          JobCancellationEvent(
+            jobId: job.id,
+            jobCode: job.jobCode,
+            truckRegistration: job.truckRegistration,
+            driverName: job.driverName,
+            issue: job.issue,
+            reason: (reason != null && reason.trim().isNotEmpty)
+                ? reason.trim()
+                : 'Cancelled by driver',
+            cancelledAt: DateTime.now(),
+          ),
+        );
+      }
     }
   }
 
@@ -447,5 +518,6 @@ class MockMarglyRepository implements MarglyRepository {
   void dispose() {
     _dispatchTimer?.cancel();
     _jobController.close();
+    _cancelController.close();
   }
 }

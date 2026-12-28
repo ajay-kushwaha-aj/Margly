@@ -8,9 +8,13 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: MarglyDriverApp()));
     await tester.pumpAndSettle();
 
-    // Skip 4-slide onboarding -> Login -> Home
+    // Skip 4-slide onboarding -> Permissions -> Login -> Home
     await tester.tap(find.text('स्किप'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('अनुमति दें और आगे बढ़ें'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).first, '9876543210');
+    await tester.pump();
     final sendBtn = find.text('OTP भेजें');
     await tester.scrollUntilVisible(sendBtn, 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(sendBtn);
@@ -24,6 +28,8 @@ void main() {
     expect(find.text('क्या समस्या हुई है?'), findsOneWidget);
     final sosBtn = find.text('नज़दीकी मैकेनिक खोजें');
     await tester.scrollUntilVisible(sosBtn, 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(sosBtn);
+    await tester.pumpAndSettle();
     await tester.tap(sosBtn);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));

@@ -69,11 +69,61 @@ BEGIN
     RAISE EXCEPTION 'SECURITY FAIL: CSPRNG OTP generator returned invalid format: %', v_otp_sample;
   END IF;
 
-  -- 6. Verify api_rate_limits RLS active
+  -- 6. Verify api_rate_limits & webhook_events RLS active
   SELECT rowsecurity INTO v_rate_limit_rls
   FROM pg_tables WHERE schemaname = 'public' AND tablename = 'api_rate_limits';
   IF NOT COALESCE(v_rate_limit_rls, false) THEN
     RAISE EXCEPTION 'SECURITY FAIL: api_rate_limits RLS is disabled';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_tables
+    WHERE schemaname = 'public' AND tablename = 'webhook_events' AND rowsecurity = false
+  ) THEN
+    RAISE EXCEPTION 'SECURITY FAIL: webhook_events RLS is disabled';
+  END IF;
+
+  -- 7. Verify critical 006 hardening columns & RPCs exist
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'aadhaar_masked'
+  ) THEN
+    RAISE EXCEPTION 'SECURITY FAIL: users.aadhaar_masked column missing (run migration 006)';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'admin_audit_logs' AND column_name = 'ip_address'
+  ) THEN
+    RAISE EXCEPTION 'SECURITY FAIL: admin_audit_logs.ip_address column missing (run migration 006)';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'mechanics' AND column_name = 'is_flagged_mock_gps'
+  ) THEN
+    RAISE EXCEPTION 'SECURITY FAIL: mechanics.is_flagged_mock_gps column missing (run migration 006)';
+  END IF;
+
+  -- 8. Verify 008 atomic locks & mechanic busy lock exist
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'mechanics' AND column_name = 'availability_status'
+  ) THEN
+    RAISE EXCEPTION 'SECURITY FAIL: mechanics.availability_status column missing (run migration 008)';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public' AND indexname = 'idx_jobs_one_active_per_driver'
+  ) THEN
+    RAISE EXCEPTION 'SECURITY FAIL: duplicate SOS shield unique index missing (run migration 008)';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger WHERE tgname = 'trg_jobs_release_mechanic'
+  ) THEN
+    RAISE EXCEPTION 'SECURITY FAIL: mechanic busy-lock release trigger missing (run migration 008)';
   END IF;
 
   RAISE NOTICE 'ALL MARGLY SECURITY & DOMAIN ASSERTIONS PASSED';

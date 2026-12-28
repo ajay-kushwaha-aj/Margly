@@ -8,3 +8,5 @@
     public static int d(...);
     public static int i(...);
 }
+
+-dontwarn com.google.android.play.core.**
